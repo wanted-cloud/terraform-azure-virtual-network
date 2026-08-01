@@ -1,13 +1,20 @@
+# azurerm 5.0: the vnet link takes private_dns_zone_id (the name+rg args were removed).
+# Resolve the id from the zone's name+rg so the module's variable shape is unchanged.
+data "azurerm_private_dns_zone" "link" {
+  for_each            = { for link in var.private_dns_zones : link.name => link }
+  name                = each.value.private_dns_zone_name
+  resource_group_name = each.value.resource_group_name != "" ? each.value.resource_group_name : var.resource_group_name
+}
+
 resource "azurerm_private_dns_zone_virtual_network_link" "this" {
   for_each = {
     for link in var.private_dns_zones : link.name => link
   }
 
-  name                  = each.value.name
-  resource_group_name   = each.value.resource_group_name != "" ? each.value.resource_group_name : var.resource_group_name
-  private_dns_zone_name = each.value.private_dns_zone_name
-  virtual_network_id    = var.subnet_management_enabled == true ? azurerm_virtual_network.this[0].id : azurerm_virtual_network.ignored_subnet_management[0].id
-  registration_enabled  = each.value.registration_enabled
+  name                 = each.value.name
+  private_dns_zone_id  = data.azurerm_private_dns_zone.link[each.key].id
+  virtual_network_id   = var.subnet_management_enabled == true ? azurerm_virtual_network.this[0].id : azurerm_virtual_network.ignored_subnet_management[0].id
+  registration_enabled = each.value.registration_enabled
 
   tags = merge(local.metadata.tags, each.value.tags)
 

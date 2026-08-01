@@ -27,8 +27,17 @@ resource "azurerm_virtual_network" "this" {
       private_endpoint_network_policies             = subnet.value.private_endpoint_network_policies
       private_link_service_network_policies_enabled = subnet.value.private_link_service_network_policies_enabled
       route_table_id                                = subnet.value.route_table_id
-      service_endpoints                             = subnet.value.service_endpoints
       service_endpoint_policy_ids                   = subnet.value.service_endpoint_policy_ids
+
+      # azurerm 5.0 replaced the inline subnet `service_endpoints` list argument with
+      # repeatable `service_endpoint` blocks. The subnets variable keeps its
+      # list(string) service_endpoints field (see terraform-azure-subnet).
+      dynamic "service_endpoint" {
+        for_each = toset(subnet.value.service_endpoints)
+        content {
+          service = service_endpoint.value
+        }
+      }
 
       dynamic "delegation" {
         for_each = { for delegation in subnet.value.delegations : delegation.name => delegation }
